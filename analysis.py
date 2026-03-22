@@ -51,7 +51,7 @@ COLORS = {
     "FRA": "#3A86FF",
     "GBR": "#A855F7",
     "ITA": "#06D6A0",
-    "KOR": "#FFB703",
+    "KOR": "#00E5FF",
     "AUS": "#FB5607",
     "G7_AVG": "#FFFFFF",
 }
@@ -808,6 +808,14 @@ def chart_radar(data: dict) -> str:
             return {iso: 50 for iso in isos}
         return {iso: (v - mn) / (mx - mn) * 100 for iso, v in vals.items() if not np.isnan(v)}
 
+    # Distinct dash patterns as a second visual channel beyond colour
+    RADAR_STYLE = {
+        "CAN": dict(width=3, dash="solid"),
+        "USA": dict(width=3, dash="dot"),
+        "DEU": dict(width=3, dash="dash"),
+        "KOR": dict(width=3, dash="dashdot"),
+    }
+
     fig = go.Figure()
     for iso in focus_isos:
         scores = []
@@ -818,7 +826,7 @@ def chart_radar(data: dict) -> str:
         t_vals = axes   + [axes[0]]
         fig.add_trace(go.Scatterpolar(
             r=r_vals, theta=t_vals, name=COUNTRIES[iso],
-            line=dict(color=COLORS[iso], width=3),
+            line=dict(color=COLORS[iso], **RADAR_STYLE[iso]),
             fill="toself", fillcolor=hex_rgba(COLORS[iso], 0.13),
             hovertemplate=f"<b>{COUNTRIES[iso]}</b><br>%{{theta}}: %{{r:.0f}}/100<extra></extra>",
         ))
