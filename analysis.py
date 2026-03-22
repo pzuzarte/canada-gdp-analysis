@@ -1049,6 +1049,72 @@ body {{ background: var(--bg); color: var(--text); font-family: var(--font);
 ::-webkit-scrollbar {{ width:6px; height:6px; }}
 ::-webkit-scrollbar-track {{ background:transparent; }}
 ::-webkit-scrollbar-thumb {{ background:var(--border); border-radius:3px; }}
+
+/* ── Mobile / collapsible nav ───────────────────────────────── */
+#nav-toggle {{
+  display: none;
+  position: fixed;
+  top: 14px; left: 14px;
+  z-index: 1001;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 13px;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .15s;
+}}
+#nav-toggle:hover {{ background: var(--border); }}
+
+#sidebar-overlay {{
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 999;
+  backdrop-filter: blur(2px);
+}}
+#sidebar-overlay.open {{ display: block; }}
+
+@media (max-width: 768px) {{
+  body {{ display: block; }}
+
+  #nav-toggle {{ display: block; }}
+
+  #sidebar {{
+    position: fixed;
+    top: 0; left: -240px;
+    height: 100vh;
+    z-index: 1000;
+    width: 220px;
+    transition: left .25s ease;
+    box-shadow: none;
+  }}
+  #sidebar.open {{
+    left: 0;
+    box-shadow: 4px 0 24px rgba(0,0,0,0.6);
+  }}
+
+  #main {{
+    height: auto;
+    overflow-y: unset;
+  }}
+
+  .hero {{
+    padding: 64px 20px 32px;
+  }}
+  .stat-cards {{ flex-direction: column; }}
+
+  .content {{ padding: 0 16px 60px; }}
+
+  .section-title {{ font-size: 18px; }}
+  .chart-card {{ padding: 4px; }}
+
+  .source-grid {{ grid-template-columns: 1fr; }}
+  .footer {{ padding: 20px; flex-direction: column; gap: 4px; }}
+}}
 """
 
 def section(anchor: str, chapter: str, title: str, source: str,
@@ -1272,6 +1338,8 @@ with resource-driven rather than innovation-driven growth.</p>
 <style>{CSS}</style>
 </head>
 <body>
+<button id="nav-toggle" aria-label="Toggle navigation">&#9776;</button>
+<div id="sidebar-overlay"></div>
 <nav id="sidebar">
   <div class="sidebar-label">Navigation</div>
   {nav_links}
@@ -1298,6 +1366,7 @@ with resource-driven rather than innovation-driven growth.</p>
   </footer>
 </div>
 <script>
+// ── Scrollspy ────────────────────────────────────────────────
 const secs  = document.querySelectorAll('[id]');
 const links = document.querySelectorAll('#sidebar a');
 const obs = new IntersectionObserver(entries => {{
@@ -1309,6 +1378,32 @@ const obs = new IntersectionObserver(entries => {{
   }});
 }}, {{ rootMargin: '-15% 0px -65% 0px' }});
 secs.forEach(s => obs.observe(s));
+
+// ── Collapsible sidebar ──────────────────────────────────────
+const toggle  = document.getElementById('nav-toggle');
+const sidebar = document.getElementById('sidebar');
+const overlay = document.getElementById('sidebar-overlay');
+
+function openNav() {{
+  sidebar.classList.add('open');
+  overlay.classList.add('open');
+  toggle.innerHTML = '&#x2715;';   // ✕ when open
+}}
+function closeNav() {{
+  sidebar.classList.remove('open');
+  overlay.classList.remove('open');
+  toggle.innerHTML = '&#9776;';    // ☰ when closed
+}}
+
+toggle.addEventListener('click', () =>
+  sidebar.classList.contains('open') ? closeNav() : openNav()
+);
+overlay.addEventListener('click', closeNav);
+
+// Close sidebar after a nav link tap on mobile
+links.forEach(l => l.addEventListener('click', () => {{
+  if (window.innerWidth <= 768) closeNav();
+}}));
 </script>
 </body>
 </html>"""
