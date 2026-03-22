@@ -665,7 +665,11 @@ def chart_resource_vs_rd(data: dict) -> str:
     common = rents.index.intersection(rd.index).intersection(gdp.index)
 
     gdp_vals = gdp[common]
-    sizeref  = 2.0 * gdp_vals.max() / (55 ** 2)
+    gdp_min, gdp_max = gdp_vals.min(), gdp_vals.max()
+
+    def bubble_px(v):
+        """Normalise GDP per capita → marker diameter 18–55 px."""
+        return 18 + (v - gdp_min) / (gdp_max - gdp_min) * 37
 
     fig = go.Figure()
 
@@ -680,8 +684,7 @@ def chart_resource_vs_rd(data: dict) -> str:
         fig.add_trace(go.Scatter(
             x=[rents[iso]], y=[rd[iso]],
             mode="markers+text",
-            marker=dict(size=gdp[iso], color=COLORS.get(iso, "#888"),
-                        sizemode="area", sizeref=sizeref, sizemin=12,
+            marker=dict(size=bubble_px(gdp[iso]), color=COLORS.get(iso, "#888"),
                         line=dict(color="white", width=2) if is_focal else dict(width=0)),
             text=[SHORT.get(iso, iso)], textposition="top center",
             textfont=dict(color=TEXT, size=11),
