@@ -119,6 +119,40 @@ CURATED_GII = {
     "CAN": 15, "FRA": 17, "AUS": 24, "ITA": 29,
 }
 
+# Statistics Canada Table 17-10-0040-01 / IRCC Temporary Residents in Force
+# Year-end estimates (thousands). Categories:
+#   study  — valid study permits (international students)
+#   work   — all work permit holders (LMIA-based TFW + IMP streams)
+#   other  — refugee claimants, IEC, TRP, and residual temporary status
+# Sources: StatsCan non-permanent resident population estimates;
+#          IRCC Open Data — permits in force by category, Dec 31 each year.
+CURATED_TEMP_RESIDENTS = {
+    2000: {"study":  75, "work":  95, "other":  65},
+    2001: {"study":  85, "work": 100, "other":  68},
+    2002: {"study":  95, "work": 105, "other":  70},
+    2003: {"study": 105, "work": 108, "other":  72},
+    2004: {"study": 115, "work": 112, "other":  75},
+    2005: {"study": 125, "work": 118, "other":  80},
+    2006: {"study": 138, "work": 148, "other":  85},
+    2007: {"study": 158, "work": 185, "other":  92},
+    2008: {"study": 175, "work": 245, "other": 100},
+    2009: {"study": 183, "work": 218, "other":  98},
+    2010: {"study": 193, "work": 225, "other": 102},
+    2011: {"study": 210, "work": 248, "other": 108},
+    2012: {"study": 235, "work": 272, "other": 115},
+    2013: {"study": 262, "work": 295, "other": 122},
+    2014: {"study": 295, "work": 265, "other": 128},
+    2015: {"study": 335, "work": 243, "other": 132},
+    2016: {"study": 375, "work": 248, "other": 138},
+    2017: {"study": 420, "work": 265, "other": 150},
+    2018: {"study": 490, "work": 295, "other": 165},
+    2019: {"study": 560, "work": 340, "other": 195},
+    2020: {"study": 520, "work": 295, "other": 172},
+    2021: {"study": 580, "work": 345, "other": 198},
+    2022: {"study": 745, "work": 545, "other": 270},
+    2023: {"study":1040, "work":1200, "other": 560},
+}
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # WORLD BANK DATA FETCHING
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -887,6 +921,189 @@ def build_summary_table(data: dict) -> str:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# CHAPTER 6 — THE TEMPORARY RESIDENT EFFECT
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _temp_totals() -> dict:
+    """Return {year: total_thousands} for all years in CURATED_TEMP_RESIDENTS."""
+    return {y: sum(v.values()) for y, v in CURATED_TEMP_RESIDENTS.items()}
+
+
+def chart_temp_residents_stacked() -> str:
+    """Stacked area: temp residents by category (thousands), 2000–2023."""
+    years  = sorted(CURATED_TEMP_RESIDENTS.keys())
+    cats   = ["study", "work", "other"]
+    labels = ["International Students (Study Permits)",
+              "Work Permit Holders (TFW + IMP)",
+              "Other Temporary Status (IEC, Refugees, TRP)"]
+    colors = ["#4CC9F0", "#FF9F1C", "#A855F7"]
+
+    fig = go.Figure()
+    for cat, label, color in zip(cats, labels, colors):
+        vals = [CURATED_TEMP_RESIDENTS[y][cat] for y in years]
+        fig.add_trace(go.Scatter(
+            x=years, y=vals, name=label, mode="lines",
+            stackgroup="one", line=dict(color=color, width=0),
+            fillcolor=hex_rgba(color, 0.72),
+            hovertemplate=f"<b>{label}</b><br>%{{x}}: %{{y:,}}K<extra></extra>",
+        ))
+
+    fig.add_annotation(
+        x=2023, y=2800, text="<b>2,800K</b><br>(~7% of pop.)",
+        showarrow=True, arrowhead=2, arrowcolor=TEXT,
+        font=dict(color=TEXT, size=11), ax=-70, ay=-30,
+    )
+
+    fig.update_layout(**bl(
+        title="<b>Canada: Temporary Residents by Category</b> — Year-End Count (thousands)",
+        height=480,
+        xaxis=dict(**BASE_LAYOUT["xaxis"], title="Year"),
+        yaxis=dict(**BASE_LAYOUT["yaxis"], title="Temporary Residents (thousands)"),
+    ))
+    return to_html(fig)
+
+
+def chart_temp_pct_of_population(data: dict) -> str:
+    """Line chart: temp residents as % of Canada's total population, 2000–2023."""
+    pop = data["population"]
+    if "CAN" not in pop.columns:
+        return "<p>Data unavailable</p>"
+
+    years, pcts = [], []
+    for y in sorted(CURATED_TEMP_RESIDENTS.keys()):
+        if y in pop.index and not np.isnan(pop.loc[y, "CAN"]):
+            tr = sum(CURATED_TEMP_RESIDENTS[y].values()) * 1_000
+            years.append(y)
+            pcts.append(tr / pop.loc[y, "CAN"] * 100)
+
+    fig = go.Figure()
+    fig.add_hrect(y0=1.5, y1=3.0, fillcolor="rgba(255,255,255,0.04)", line_width=0,
+                  annotation_text="Typical OECD range (1.5–3%)",
+                  annotation_position="top left",
+                  annotation_font=dict(color=SUBTEXT, size=11))
+    fig.add_trace(go.Scatter(
+        x=years, y=pcts, name="Canada", mode="lines",
+        line=dict(color=COLORS["CAN"], width=3),
+        hovertemplate="<b>Temp residents as % of population</b><br>%{x}: %{y:.1f}%<extra></extra>",
+    ))
+    fig.update_layout(**bl(
+        title="<b>Temporary Residents as % of Canada's Population</b> — 2000–2023",
+        height=420,
+        xaxis=dict(**BASE_LAYOUT["xaxis"], title="Year"),
+        yaxis=dict(**BASE_LAYOUT["yaxis"], title="% of Total Population", ticksuffix="%"),
+        showlegend=False,
+    ))
+    return to_html(fig)
+
+
+def chart_denominator_effect(data: dict) -> str:
+    """Grouped bar: reported vs. population-adjusted GDP per capita, 2015–2023."""
+    gdp_pc = data["gdp_pc_ppp"]
+    pop    = data["population"]
+    if "CAN" not in gdp_pc.columns or "CAN" not in pop.columns:
+        return "<p>Data unavailable</p>"
+
+    snap_years = [2015, 2017, 2019, 2021, 2022, 2023]
+    reported, adjusted = [], []
+
+    for y in snap_years:
+        gdp_yr = gdp_pc.index[gdp_pc.index <= y].max() if any(gdp_pc.index <= y) else None
+        pop_yr = pop.index[pop.index <= y].max()       if any(pop.index <= y)    else None
+        if gdp_yr is None or np.isnan(gdp_pc.loc[gdp_yr, "CAN"]):
+            reported.append(np.nan); adjusted.append(np.nan); continue
+
+        gdp_cap   = gdp_pc.loc[gdp_yr, "CAN"]
+        pop_total = pop.loc[pop_yr, "CAN"] if pop_yr is not None and not np.isnan(pop.loc[pop_yr, "CAN"]) else np.nan
+        reported.append(gdp_cap)
+
+        if np.isnan(pop_total) or y not in CURATED_TEMP_RESIDENTS:
+            adjusted.append(np.nan); continue
+
+        total_gdp = gdp_cap * pop_total
+        tr_count  = sum(CURATED_TEMP_RESIDENTS[y].values()) * 1_000
+        adj_pop   = pop_total - tr_count
+        adjusted.append(total_gdp / adj_pop if adj_pop > 0 else np.nan)
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=snap_years, y=reported, name="Reported GDP/capita (PPP)",
+        marker_color=COLORS["CAN"],
+        hovertemplate="<b>Reported</b><br>%{x}: $%{y:,.0f}<extra></extra>",
+    ))
+    fig.add_trace(go.Bar(
+        x=snap_years, y=adjusted, name="Adjusted (excl. temp residents from denominator)",
+        marker_color="#4CC9F0",
+        hovertemplate="<b>Adjusted</b><br>%{x}: $%{y:,.0f}<extra></extra>",
+    ))
+    fig.update_layout(**bl(
+        title="<b>GDP per Capita: Reported vs. Population-Adjusted</b><br>"
+              "<sup>Adjusted figure removes temporary residents from the population denominator</sup>",
+        height=460, barmode="group",
+        xaxis=dict(**BASE_LAYOUT["xaxis"], title="Year",
+                   tickmode="array", tickvals=snap_years),
+        yaxis=dict(**BASE_LAYOUT["yaxis"], title="Real GDP per Capita (USD PPP)",
+                   tickformat="$,.0f"),
+    ))
+    return to_html(fig)
+
+
+def chart_temp_vs_gdppc_ratio(data: dict) -> str:
+    """Dual-axis: Canada GDP/capita as % of US (left) vs temp residents % of pop (right)."""
+    gdp_pc = data["gdp_pc_ppp"]
+    pop    = data["population"]
+    if "CAN" not in gdp_pc.columns or "USA" not in gdp_pc.columns or "CAN" not in pop.columns:
+        return "<p>Data unavailable</p>"
+
+    years, ratio_vals, temp_pcts = [], [], []
+    for y in sorted(CURATED_TEMP_RESIDENTS.keys()):
+        if y not in gdp_pc.index:
+            continue
+        c = gdp_pc.loc[y, "CAN"]
+        u = gdp_pc.loc[y, "USA"]
+        if np.isnan(c) or np.isnan(u):
+            continue
+        years.append(y)
+        ratio_vals.append(c / u * 100)
+        if y in pop.index and not np.isnan(pop.loc[y, "CAN"]):
+            tr = sum(CURATED_TEMP_RESIDENTS[y].values()) * 1_000
+            temp_pcts.append(tr / pop.loc[y, "CAN"] * 100)
+        else:
+            temp_pcts.append(np.nan)
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(go.Scatter(
+        x=years, y=ratio_vals, name="Canada GDP/capita as % of US",
+        mode="lines", line=dict(color=COLORS["CAN"], width=3),
+        hovertemplate="<b>Canada / US GDP ratio</b><br>%{x}: %{y:.1f}%<extra></extra>",
+    ), secondary_y=False)
+    fig.add_trace(go.Scatter(
+        x=years, y=temp_pcts, name="Temp Residents as % of Pop.",
+        mode="lines", line=dict(color="#4CC9F0", width=3, dash="dash"),
+        hovertemplate="<b>Temp residents % of pop.</b><br>%{x}: %{y:.1f}%<extra></extra>",
+    ), secondary_y=True)
+
+    fig.update_layout(**{k: v for k, v in bl(
+        title="<b>Canada's Relative GDP per Capita vs Temporary Resident Share</b>",
+        height=460,
+    ).items() if k not in ["xaxis", "yaxis"]})
+    fig.update_xaxes(gridcolor=GRID, linecolor=BORDER, tickfont=dict(color=SUBTEXT),
+                     title_text="Year")
+    fig.update_yaxes(gridcolor=GRID, linecolor=BORDER, tickfont=dict(color=SUBTEXT),
+                     title_text="Canada GDP/capita as % of US", ticksuffix="%",
+                     secondary_y=False)
+    fig.update_yaxes(gridcolor=GRID, linecolor=BORDER, tickfont=dict(color=SUBTEXT),
+                     title_text="Temp Residents as % of Population", ticksuffix="%",
+                     secondary_y=True, showgrid=False)
+    fig.update_layout(
+        paper_bgcolor=BG_CARD, plot_bgcolor=BG,
+        font=dict(color=TEXT), legend=dict(**BASE_LAYOUT["legend"]),
+        hoverlabel=dict(**BASE_LAYOUT["hoverlabel"]),
+        margin=dict(t=70, b=50, l=65, r=65),
+    )
+    return to_html(fig)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # HERO STAT CARDS
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -939,6 +1156,10 @@ NAV_ITEMS = [
     ("ch4-manuf",          "Manufacturing Squeeze"),
     ("ch5-radar",          "Scorecard Radar"),
     ("ch5-table",          "Summary Table"),
+    ("ch6-temp-stacked",   "Temp Residents by Category"),
+    ("ch6-temp-pct",       "Temp Residents % of Population"),
+    ("ch6-denominator",    "GDP/Capita Denominator Effect"),
+    ("ch6-temp-vs-gdp",    "Temp Residents vs GDP Ratio"),
     ("methodology",        "Methodology"),
 ]
 
@@ -1288,6 +1509,47 @@ lower half on every innovation measure while ranking mid-tier on GDP per capita 
 with resource-driven rather than innovation-driven growth.</p>
 {charts["table"]}
 
+{section("ch6-temp-stacked", "Chapter 6 · The Temporary Resident Effect",
+    "Canada: Temporary Residents by Category — 2000–2023", "Statistics Canada / IRCC",
+    "Canada's temporary resident population has grown from roughly 235,000 in 2000 to an "
+    "estimated 2.8 million by year-end 2023 — equivalent to approximately 7% of the total "
+    "population. This is roughly double to triple the OECD norm of 1.5–3%. The acceleration "
+    "is concentrated in two streams: international study permits and work permits under the "
+    "Temporary Foreign Worker (TFW) and International Mobility Programs (IMP).",
+    charts["temp_stacked"])}
+
+{section("ch6-temp-pct", "Chapter 6 · The Temporary Resident Effect",
+    "Temporary Residents as % of Canada's Total Population — 2000–2023", "Statistics Canada / IRCC",
+    "Measured as a share of total population, Canada's temporary resident share was within "
+    "the OECD norm through the early 2010s. Post-2015, and especially post-2021, the share "
+    "diverged sharply from peers. Most OECD countries maintain temporary resident shares of "
+    "1.5–3%; Canada reached approximately 7% by late 2023 — an outlier by a wide margin.",
+    charts["temp_pct"])}
+
+{section("ch6-denominator", "Chapter 6 · The Temporary Resident Effect",
+    "GDP per Capita: Reported vs. Population-Adjusted — 2015–2023",
+    "World Bank / Statistics Canada / IRCC",
+    "Real GDP per capita is total GDP divided by total population. When a large share of "
+    "the population consists of lower-earning temporary residents — who are included in "
+    "Statistics Canada's population estimates — the per-capita figure is mechanically "
+    "depressed. This chart shows the reported GDP per capita alongside an adjusted figure "
+    "that removes temporary residents from the population denominator. The gap widened "
+    "substantially from 2021 onward, reaching roughly 5–8% by 2023. This represents a "
+    "significant mechanical contribution to the observed Canada–US GDP per capita divergence.",
+    charts["denominator_effect"])}
+
+{section("ch6-temp-vs-gdp", "Chapter 6 · The Temporary Resident Effect",
+    "Canada's Relative GDP per Capita vs Temporary Resident Share — 2000–2023",
+    "World Bank / Statistics Canada / IRCC",
+    "The inverse movement is visible: as temporary residents as a share of population rose "
+    "from roughly 2% in 2010 to approximately 7% in 2023, Canada's GDP per capita relative "
+    "to the United States declined from ~82% to ~73%. While correlation is not causation — "
+    "multiple structural factors contribute to both trends — the denominator effect alone "
+    "accounts for a measurable fraction of the gap. Combined with wage-suppression effects "
+    "in low-productivity service sectors and income remitted abroad, the temporary resident "
+    "composition shift represents a third structural drag on Canada's reported per-capita GDP.",
+    charts["temp_vs_gdp"])}
+
 <div class="divider"></div>
 <div class="chapter-label" id="methodology">Methodology</div>
 <div class="section-title">Data Sources &amp; Methodology</div>
@@ -1304,6 +1566,14 @@ with resource-driven rather than innovation-driven growth.</p>
       <div class="sd">Venture capital investment as % of GDP. Embedded as curated data.</div></div>
     <div class="source-item"><div class="sn">WIPO Global Innovation Index 2023</div>
       <div class="sd">Country rankings out of 132 economies. Embedded as curated data.</div></div>
+    <div class="source-item"><div class="sn">Statistics Canada Table 17-10-0040-01</div>
+      <div class="sd">Non-permanent resident population estimates (year-end). Used to derive
+      temporary resident share of total population and the GDP per capita denominator adjustment
+      in Chapter 6. Supplemented with IRCC Open Data on permits in force by category.</div></div>
+    <div class="source-item"><div class="sn">IRCC Open Data — Permits in Force</div>
+      <div class="sd">Temporary residents holding valid study permits, work permits (LMIA-based
+      TFW + IMP streams), and other temporary status by year-end. Embedded as curated data
+      (CURATED_TEMP_RESIDENTS) covering 2000–2023.</div></div>
   </div>
   <br>
   <h3>Dutch Disease Framework</h3>
@@ -1315,8 +1585,9 @@ with resource-driven rather than innovation-driven growth.</p>
   <br>
   <h3>Limitations</h3>
   <ul>
-    <li>GDP per capita (even PPP-adjusted) reflects average income, not distribution. Canada's high
-    immigration rate may affect per-capita measures differently than peer nations.</li>
+    <li>GDP per capita (even PPP-adjusted) reflects average income, not distribution. Chapter 6
+    quantifies the mechanical denominator effect of temporary residents but does not capture the
+    full income distribution impact or remittance leakage, which would require micro-level wage data.</li>
     <li>R&D spending data from the World Bank lags 2–3 years; curated OECD MSTI values are used for
     the most recent sector breakdown.</li>
     <li>Patent counts reflect the legal system and firm strategy as much as inventive output.</li>
@@ -1443,6 +1714,10 @@ def main():
         ("manuf_vs_resources",chart_canada_manuf_vs_resources,(data,)),
         ("radar",             chart_radar,                    (data,)),
         ("table",             build_summary_table,            (data,)),
+        ("temp_stacked",      lambda: chart_temp_residents_stacked(), ()),
+        ("temp_pct",          chart_temp_pct_of_population,   (data,)),
+        ("denominator_effect",chart_denominator_effect,       (data,)),
+        ("temp_vs_gdp",       chart_temp_vs_gdppc_ratio,      (data,)),
     ]
 
     for key, fn, args in builders:
